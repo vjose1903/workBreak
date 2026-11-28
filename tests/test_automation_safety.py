@@ -414,6 +414,18 @@ class AutomationSafetyTest(unittest.TestCase):
         interactuar.assert_called_once()
         self.assertEqual(self.web._pestana_bot['url'], destino)
 
+    def test_cambio_de_ventana_cancela_solo_el_turno_mouse(self):
+        with patch.object(self.editor, '_queda_tiempo_editor', return_value=True), \
+                patch.object(self.editor, '_duracion_fase_mouse', return_value=5), \
+                patch.object(self.editor, '_asegurar_destino'), \
+                patch.object(self.editor, 'identidad_ventana_activa', return_value=12), \
+                patch.object(self.editor, '_iniciar_fase_mouse'), \
+                patch.object(self.editor, '_movimiento_fase_mouse',
+                             side_effect=editor_interactor.VentanaEditorCambiada('Otra ventana')) as mover:
+            self.editor.fase_mouse(float('inf'))
+        mover.assert_called_once()
+        self.assertIsNone(self.editor._ventana_mouse_editor)
+
     def test_mouse_editor_no_envia_eventos_si_cambia_ventana(self):
         self.editor._ventana_mouse_editor = 12
         with patch.object(self.editor, 'identidad_ventana_activa', return_value=13):

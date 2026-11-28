@@ -25,6 +25,10 @@ class EditorNoDisponible(Exception):
     """Excepción para cuando no se puede abrir ningún editor instalado"""
 
 
+class VentanaEditorCambiada(EditorNoDisponible):
+    """Interrumpe las acciones actuales sin escribir en otra ventana."""
+
+
 def _misma_ruta(url: str, ruta: str) -> bool:
     """Compara una URL file:// con una ruta local (macOS resuelve /var como /private/var)."""
     from urllib.parse import unquote, urlparse
@@ -540,6 +544,8 @@ class EditorInteractor(BaseAutomation):
                 clave = {'click': 'editor_pausa_click', 'scroll': 'editor_pausa_scroll',
                          'mover_mouse': 'editor_pausa_mover_mouse'}.get(accion, 'editor_pausa_mover_mouse')
                 self._esperar(min(self._duracion_configurada(clave), max(0, fin - time.monotonic())))
+        except VentanaEditorCambiada:
+            logging.warning("Cambió la ventana durante la fase de mouse; se cancela el turno y se verificará el destino en la siguiente fase")
         finally:
             self._ventana_mouse_editor = None
 
@@ -548,7 +554,7 @@ class EditorInteractor(BaseAutomation):
         ventana = (getattr(self, '_ventana_escritura_editor', None)
                    or getattr(self, '_ventana_mouse_editor', None))
         if ventana is not None and self.identidad_ventana_activa() != ventana:
-            raise EditorNoDisponible('Cambió la ventana del editor; se cancela la interacción')
+            raise VentanaEditorCambiada('Cambió la ventana del editor; se cancela la interacción')
 
     def _iniciar_fase_mouse(self) -> None:
         """Prepara el área segura y ejecuta solo las acciones habilitadas."""
@@ -563,6 +569,8 @@ class EditorInteractor(BaseAutomation):
             if acciones['click'] and self._mouse_en_area_segura():
                 self._click()
             self._esperar(self._duracion_configurada('editor_preparacion'))
+        except VentanaEditorCambiada:
+            raise
         except pyautogui.FailSafeException:
             raise
         except Exception as e:
@@ -925,10 +933,10 @@ class EditorInteractor(BaseAutomation):
             raise EditorNoDisponible("No se pudo guardar el estado de la línea reescrita")
         esperada = self.bloque_actual[self.indice_linea][:self.desplazamiento]
         if actual != esperada and not self._tiene_autocierre_pendiente(numero, actual):
-            logging.error("Contenido de línea inesperado: %s", json.dumps({
+            logging.warning("Contenido de línea inesperado: %s", json.dumps({
                 "linea": numero, "desplazamiento": self.desplazamiento,
                 "longitud_esperada": len(esperada), "longitud_leida": len(actual),
-                "esperada": esperada[:80], "leida": actual[:80],
+                "esperada": esperada, "leida": actual,
             }, ensure_ascii=False))
             if self.reutilizar_ventana:
                 raise LineaDesincronizada()
