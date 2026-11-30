@@ -509,11 +509,17 @@ class EditorInteractor(BaseAutomation):
 
         self._asegurar_destino()
 
-        while time.monotonic() < fin:
-            if not self._queda_tiempo_editor(tiempo_final):
-                break
-            self._editar_bloque_real(fin)
-            self._esperar(self._duracion_configurada('editor_bloque'))
+        try:
+            while time.monotonic() < fin:
+                if not self._queda_tiempo_editor(tiempo_final):
+                    break
+                self._editar_bloque_real(fin)
+                self._esperar(self._duracion_configurada('editor_bloque'))
+        except VentanaEditorCambiada:
+            # El evento bloqueado puede llegar tras una edición parcial: confirmar la
+            # línea y su posición antes de continuar, sin volver a pegar el archivo.
+            self.necesita_reposicionar = True
+            logging.warning("Cambió la ventana durante la escritura; se cancela el turno y se verificará el destino antes de continuar")
 
     def _archivo_vencido(self) -> bool:
         return (self._archivo_desde is not None

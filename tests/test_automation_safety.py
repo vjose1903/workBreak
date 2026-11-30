@@ -414,6 +414,21 @@ class AutomationSafetyTest(unittest.TestCase):
         interactuar.assert_called_once()
         self.assertEqual(self.web._pestana_bot['url'], destino)
 
+    def test_cambio_de_ventana_en_escritura_conserva_la_linea_pendiente(self):
+        self.editor.bloque_actual = ['const valor = 123;']
+        self.editor.indice_linea = 0
+        self.editor.desplazamiento = 5
+        with patch.object(self.editor, '_queda_tiempo_editor', return_value=True), \
+                patch.object(self.editor, '_duracion_fase_escritura', return_value=5), \
+                patch.object(self.editor, '_asegurar_destino'), \
+                patch.object(self.editor, '_editar_bloque_real',
+                             side_effect=editor_interactor.VentanaEditorCambiada('Otra ventana')) as editar:
+            self.editor.fase_escritura(float('inf'))
+        editar.assert_called_once()
+        self.assertTrue(self.editor.necesita_reposicionar)
+        self.assertEqual(self.editor.desplazamiento, 5)
+        self.assertEqual(self.editor.bloque_actual, ['const valor = 123;'])
+
     def test_cambio_de_ventana_cancela_solo_el_turno_mouse(self):
         with patch.object(self.editor, '_queda_tiempo_editor', return_value=True), \
                 patch.object(self.editor, '_duracion_fase_mouse', return_value=5), \
